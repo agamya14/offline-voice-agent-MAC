@@ -30,8 +30,8 @@ Work in progress.
 ## Setup
 
 ```bash
-git clone https://github.com/agamya14/offline-voice-agent.git
-cd offline-voice-agent
+git clone https://github.com/agamya14/offline-voice-agent-MAC.git
+cd offline-voice-agent-MAC
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
