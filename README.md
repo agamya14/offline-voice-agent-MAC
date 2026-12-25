@@ -1,0 +1,113 @@
+# Offline Voice Agent for macOS
+
+A voice assistant that runs entirely on your Mac. Say "Hey Jarvis" or press **⌥ Space**, speak in
+English or Hinglish, and it controls Spotify, your apps and your folders. No cloud, no API keys;
+your voice never leaves the machine.
+
+```
+Hotkey / "Hey Jarvis" → Silero VAD → Whisper small (MLX) → rules → Laya → Qwen3 → AppleScript / open
+```
+
+Work in progress.
+
+## What you can say
+
+| | English | Hinglish |
+|---|---|---|
+| Play | "Play Kesariya by Arijit Singh", "Play some Arijit" | "Kesariya bajao", "Kuch Arijit bajao" |
+| Control | "Pause the music", "Next song" | "Gaana band karo", "Agla gaana chalao" |
+| Volume | "Set volume to 40", "Turn the volume up" | "Volume 50 kar do", "Awaaz badhao" |
+| Info | "What song is this?" | "Ye kaunsa gaana hai" |
+| Apps | "Open Notes", "Close Chrome" | "Spotify kholo", "Chrome band karo" |
+| Folders | "Open downloads folder", "Open codi in VS Code" | "Downloads folder kholo" |
+
+## Requirements
+
+- Apple Silicon Mac (built and tested on an M2 with 8 GB RAM, macOS 14.5)
+- Python 3.10+ (tested on 3.13), Xcode Command Line Tools, and the Spotify desktop app
+- About 3.6 GB of memory while running, because the models stay loaded
+
+## Setup
+
+```bash
+git clone https://github.com/agamya14/offline-voice-agent.git
+cd offline-voice-agent
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
+.venv/bin/python app.py
+```
+
+The first run downloads Whisper, Laya and Qwen3 from Hugging Face. After that it works offline.
+Spotify itself still needs internet to stream songs that aren't downloaded.
+
+To start it at login as its own app (run `app.py` once first, so the models are downloaded):
+
+```bash
+./scripts/install_autostart.sh      # builds Voice Agent.app and registers it
+./scripts/uninstall_autostart.sh    # undo
+```
+
+macOS asks once for the microphone and for controlling Spotify, and may ask for access to Desktop,
+Documents and Downloads. The separate `.app` exists because macOS silently gives a muted microphone
+to a bare Python process started at login.
+
+The menu bar icon has Listen, Wake word, Speak replies and Quit. The wake word is off by default and
+uses about 17% of one core while on; idle is about 0.1% without it.
+Log: `~/Library/Logs/offline-voice-agent.log`.
+
+## How it decides what to do
+
+Three tiers, cheapest first (`agent/decide.py`). Results on 44 commands, about half of them Hinglish:
+
+| Approach | Correct | Latency |
+|---|---|---|
+| Laya multilingual, Hinglish hints | 34/44 | ~50 ms |
+| Qwen3-0.6B | 27/44 | ~460 ms |
+| Qwen3-1.7B | 31/44 | ~1150 ms |
+| **rules → Laya → Qwen3-1.7B** | **44/44** | ~0 ms typical |
+
+Small models don't know Hinglish command words, but that vocabulary is small, so `agent/rules.py`
+covers it directly. Laya and Qwen handle phrasings the rules miss, and anything out of scope is refused.
+
+**Read these numbers with care:** the rules and the test sets were written by the same author, and the
+rules were written after seeing the 44 commands. The combined system also passes a 28-command set
+written before the rules, but by that same author. Expect gaps with real users.
+
+## Songs and folders
+
+**Songs.** Spotify can't play from a text search through AppleScript, but it can play an exact track
+ID. The app remembers each song you play in `data/song_index.json` (local, not in this repo) and
+fuzzy-matches what you say. Unknown songs open Spotify's search page.
+
+**Folders.** `agent/folders.py` scans folder names, not file contents, up to 3 levels below your home
+folder. It only opens folders; closing or deleting them by voice is refused on purpose.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app.py` | Menu bar app: hotkey, wake word, popup |
+| `agent/` | Listening, speech-to-text, decisions, actions |
+| `bench/` | Test clips, command sets and benchmarks |
+| `training/` | Synthetic data and fine-tuning for Laya (experimental) |
+| `scripts/` | App bundle and start-at-login |
+| `run_once.py`, `listen_once.py`, `try_action.py` | Try the pipeline, the microphone or one action |
+
+```bash
+.venv/bin/python run_once.py --dry-run --file bench/clips/hing_next.wav   # decide, don't act
+.venv/bin/python -m bench.bench_decide                                    # full decider
+.venv/bin/python -m bench.bench_stt                                       # Whisper sizes
+```
+
+## Known limits
+
+- Song names it hasn't seen are often misheard ("Kesariya" → "ke sarya").
+- Fine-tuning only Laya's head gave no gain (72% before and after). Training its encoder is unfinished.
+- PyTorch's Mac GPU backend crashed on macOS 14 during fine-tuning, so training runs on the CPU.
+
+## Built with
+
+[Whisper](https://github.com/openai/whisper) · [MLX](https://github.com/ml-explore/mlx) ·
+[Laya](https://github.com/NandhaKishorM/laya) · [Qwen3](https://github.com/QwenLM/Qwen3) ·
+[Silero VAD](https://github.com/snakers4/silero-vad) · [openWakeWord](https://github.com/dscripka/openWakeWord)

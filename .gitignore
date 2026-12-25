@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Personal: listening history and menu settings, created on first run
+/data/
+
+# Built locally by scripts/build_app.sh (contains absolute paths)
+Voice Agent.app/
+
+# Fine-tuned weights (600 MB+), reproducible with training/finetune.py
+training/laya-hinglish/
+
+.DS_Store

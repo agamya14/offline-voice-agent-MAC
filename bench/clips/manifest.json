@@ -1,0 +1,117 @@
+[
+  {
+    "id": "en_play",
+    "voice": "Rishi",
+    "text": "Play Kesariya by Arijit Singh",
+    "keywords": [
+      "kesariya",
+      "arijit"
+    ]
+  },
+  {
+    "id": "en_pause",
+    "voice": "Rishi",
+    "text": "Pause the music",
+    "keywords": [
+      "pause"
+    ]
+  },
+  {
+    "id": "en_next",
+    "voice": "Rishi",
+    "text": "Next song please",
+    "keywords": [
+      "next"
+    ]
+  },
+  {
+    "id": "en_volup",
+    "voice": "Rishi",
+    "text": "Turn the volume up",
+    "keywords": [
+      "volume",
+      "up"
+    ]
+  },
+  {
+    "id": "en_open",
+    "voice": "Rishi",
+    "text": "Open Visual Studio Code",
+    "keywords": [
+      "visual studio",
+      "code"
+    ]
+  },
+  {
+    "id": "en_play2",
+    "voice": "Rishi",
+    "text": "Play Tum Hi Ho on Spotify",
+    "keywords": [
+      "tum hi ho",
+      "spotify"
+    ]
+  },
+  {
+    "id": "hing_stop",
+    "voice": "Rishi",
+    "text": "Gaana band karo",
+    "keywords": [
+      "gaana|gana",
+      "band"
+    ]
+  },
+  {
+    "id": "hing_next",
+    "voice": "Rishi",
+    "text": "Agla gaana chalao",
+    "keywords": [
+      "agla",
+      "gaana|gana"
+    ]
+  },
+  {
+    "id": "hing_vol",
+    "voice": "Rishi",
+    "text": "Volume thoda kam karo",
+    "keywords": [
+      "volume",
+      "kam"
+    ]
+  },
+  {
+    "id": "hing_open",
+    "voice": "Rishi",
+    "text": "Spotify kholo",
+    "keywords": [
+      "spotify",
+      "kholo"
+    ]
+  },
+  {
+    "id": "hi_play",
+    "voice": "Lekha",
+    "text": "अरिजीत सिंह का केसरिया गाना बजाओ",
+    "keywords": [
+      "arijit|अरिजीत",
+      "kesariya|केसरिया"
+    ]
+  },
+  {
+    "id": "hi_volup",
+    "voice": "Lekha",
+    "text": "आवाज़ बढ़ाओ",
+    "keywords": [
+      "awaaz|awaz|आवाज",
+      "badhao|बढ़ाओ|बढाओ"
+    ]
+  },
+  {
+    "id": "hi_next",
+    "voice": "Lekha",
+    "text": "अगला गाना चलाओ",
+    "keywords": [
+      "agla|अगला",
+      "gaana|gana|गाना"
+    ]
+  }
+]

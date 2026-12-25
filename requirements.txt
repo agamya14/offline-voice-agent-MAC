@@ -1,0 +1,11 @@
+rapidfuzz
+mlx-whisper
+sounddevice
+laya-mlx
+mlx-lm
+silero-vad
+quickmachotkey
+rumps
+openwakeword
+# only for training/ (fine-tuning Laya):
+laya
