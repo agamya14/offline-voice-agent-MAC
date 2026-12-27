@@ -38,6 +38,7 @@ def _has(t: str, pattern: str) -> bool:
 
 
 def _clean_query(q: str) -> str:
+    q = re.sub(r"\b(any|a|some) (song|songs|track|music|gaana) (by|of|from)\b", " ", q)
     q = re.sub(r"\b(on spotify|please|some|the song|song|gaana|ka gaana|wala)\b", " ", q)
     return re.sub(r"\s+", " ", q).strip()
 
@@ -144,6 +145,32 @@ def match(text: str) -> tuple[str, list[str]] | None:
         return "play_song", [_clean_query(m.group(1))]
 
     return None
+
+
+_COMMAND_START = r"^(?:hey |ok |please |can you |jarvis )*(play|put on|open|launch|start|close|quit|set|pause|stop|show|turn)\b"
+
+
+def starts_like_command(text: str) -> bool:
+    return _has(normalise(text), _COMMAND_START)
+
+
+def says_close(text: str) -> bool:
+    return _has(normalise(text), r"\b(close|quit|exit|band|shut)\b")
+
+
+def split_steps(text: str) -> list[str] | None:
+    """Split "open spotify and play kesariya" / "spotify kholo aur kesariya bajao" into steps.
+
+    Only after an open/close step, and only if every part is a command by itself, so song
+    titles with "and" in them stay whole.
+    """
+    parts = [p for p in re.split(r"\s*,?\s*\b(?:and then|and|then|aur phir|aur|phir)\b\s*", text.strip(), flags=re.I) if p]
+    if len(parts) < 2:
+        return None
+    hits = [match(p) for p in parts]
+    if any(h is None or h[0] == "unsupported" for h in hits):
+        return None
+    return parts if hits[0][0] in ("open_app", "quit_app", "open_folder") else None
 
 
 def extract_args(action: str, text: str) -> list[str]:

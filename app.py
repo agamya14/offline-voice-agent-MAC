@@ -13,6 +13,7 @@ import subprocess
 import threading
 import time
 
+import mlx.core as mx
 import numpy as np
 import rumps
 from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
@@ -24,7 +25,11 @@ from agent import decide as decider
 from agent import folders, listener, settings, song_index, stt
 from agent.actions import current_track, duck, run_action, unduck
 from agent.ui import Popup
-from agent.wakeword import WakeWord
+from agent.wakeword import WakeWord, is_wake_phrase
+
+
+# MLX otherwise keeps every buffer it ever freed, ~1 GB after a few commands.
+MLX_CACHE_BYTES = 128 * 1024 * 1024
 
 
 def log(msg: str):
@@ -48,14 +53,19 @@ class VoiceAgentApp(rumps.App):
         self.signal_pending = False
         self.last_uri = None
         # All model work happens on this one thread: MLX state shouldn't hop between threads.
-        self.jobs: queue.Queue[None] = queue.Queue()
+        self.jobs: queue.Queue[np.ndarray | None] = queue.Queue()  # wake word audio to verify, or None
         threading.Thread(target=self.worker, daemon=True).start()
 
     def worker(self):
         self.warm_up()
         while True:
-            self.jobs.get()
-            self.turn()
+            try:
+                wake_audio = self.jobs.get(timeout=30)
+            except queue.Empty:
+                if decider.unload_idle():
+                    log("unloaded Laya and Qwen")
+                continue
+            self.turn(wake_audio)
 
     # ----- startup -----
 
@@ -64,9 +74,8 @@ class VoiceAgentApp(rumps.App):
         # Own thread: macOS may ask permission for Desktop/Documents/Downloads, which blocks the scan.
         threading.Thread(target=folders.all_folders, daemon=True).start()
         listener.load()
+        mx.set_cache_limit(MLX_CACHE_BYTES)
         stt.transcribe_command(np.zeros(stt.SAMPLE_RATE, dtype=np.float32))
-        decider.decide_laya("warm up")
-        decider._load_llm()
         self.wake = WakeWord(on_wake=self.on_wake)
         self.wake.set_enabled(bool(self.wake_item.state))
         self.ready = True
@@ -99,25 +108,29 @@ class VoiceAgentApp(rumps.App):
 
     # ----- one listening turn -----
 
-    def on_wake(self):
-        log("wake word heard")
-        if not self.trigger():
+    def on_wake(self, audio):
+        if not self.trigger(audio):
             self.wake.resume()
 
-    def trigger(self) -> bool:
+    def trigger(self, wake_audio=None) -> bool:
         if not self.ready:
             self.show("⏳ Still loading models…", "Try again in a few seconds", hide_after=2)
             return False
         if self.busy:
             return False
         self.busy = True
-        self.jobs.put(None)
+        self.jobs.put(wake_audio)
         return True
 
-    def turn(self):
+    def turn(self, wake_audio=None):
         if self.wake:
             self.wake.pause()  # one microphone user at a time
         try:
+            if wake_audio is not None:
+                if not is_wake_phrase(wake_audio):
+                    log("ignored a false wake")
+                    return
+                log("wake word heard")
             log("listening")
             self.show("🎙 Listening…", "Speak your command")
             ducked = duck()
@@ -141,12 +154,11 @@ class VoiceAgentApp(rumps.App):
                 log("only noise")
                 self.show("😶 Didn't catch that", "", hide_after=2)
                 return
-            d = decider.decide(text)
-            log(f"heard {text!r} -> {d.action} {d.args} via {d.source} ({(time.perf_counter() - t0) * 1000:.0f} ms)")
-            if d.action is None:
-                result = "Sorry, I can't do that yet."
-            else:
-                result = run_action(d.action, *d.args)
+            results = []
+            for d in decider.decide_all(text):
+                log(f"heard {text!r} -> {d.action} {d.args} via {d.source} ({(time.perf_counter() - t0) * 1000:.0f} ms)")
+                results.append(run_action(d.action, *d.args) if d.action else "Sorry, I can't do that yet.")
+            result = ", then ".join(results)
             log(f"result: {result}")
             self.show(f"“{text}”", result, hide_after=3)
             if self.speak_item.state:

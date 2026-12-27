@@ -20,12 +20,14 @@ Work in progress.
 | Info | "What song is this?" | "Ye kaunsa gaana hai" |
 | Apps | "Open Notes", "Close Chrome" | "Spotify kholo", "Chrome band karo" |
 | Folders | "Open downloads folder", "Open codi in VS Code" | "Downloads folder kholo" |
+| Two steps | "Open Spotify and play some Arijit" | "Spotify kholo aur Kesariya bajao" |
 
 ## Requirements
 
 - Apple Silicon Mac (built and tested on an M2 with 8 GB RAM, macOS 14.5)
 - Python 3.10+ (tested on 3.13), Xcode Command Line Tools, and the Spotify desktop app
-- About 3.6 GB of memory while running, because the models stay loaded
+- About 1 GB of memory while running. Laya and Qwen3 load only when a command needs them (a few seconds)
+  and are freed after two minutes
 
 ## Setup
 
@@ -52,9 +54,17 @@ macOS asks once for the microphone and for controlling Spotify, and may ask for 
 Documents and Downloads. The separate `.app` exists because macOS silently gives a muted microphone
 to a bare Python process started at login.
 
-The menu bar icon has Listen, Wake word, Speak replies and Quit. The wake word is off by default and
-uses about 17% of one core while on; idle is about 0.1% without it.
+The menu bar icon has Listen, Wake word, Speak replies and Quit. The wake word is off by default.
 Log: `~/Library/Logs/offline-voice-agent.log`.
+
+## Wake word
+
+openWakeWord alone missed Indian-accented voices and woke up for lectures playing in the room. So it
+now runs at a low threshold, and Whisper checks the last two seconds for "Jarvis" before the app reacts.
+In a quiet room the detector doesn't run at all.
+
+On clips from 6 macOS voices (`bench/bench_wake.py`): woke for 11 of 12 real calls, and for 1 of 12
+recordings full of sound-alikes such as "Hey, Travis" and "Hey Marvin". Not yet measured on real speakers.
 
 ## How it decides what to do
 
@@ -69,6 +79,7 @@ Three tiers, cheapest first (`agent/decide.py`). Results on 44 commands, about h
 
 Small models don't know Hinglish command words, but that vocabulary is small, so `agent/rules.py`
 covers it directly. Laya and Qwen handle phrasings the rules miss, and anything out of scope is refused.
+Long speech that doesn't start like a command is ignored, and no model may close an app unless you said so.
 
 **Read these numbers with care:** the rules and the test sets were written by the same author, and the
 rules were written after seeing the 44 commands. The combined system also passes a 28-command set
@@ -98,6 +109,7 @@ folder. It only opens folders; closing or deleting them by voice is refused on p
 .venv/bin/python run_once.py --dry-run --file bench/clips/hing_next.wav   # decide, don't act
 .venv/bin/python -m bench.bench_decide                                    # full decider
 .venv/bin/python -m bench.bench_stt                                       # Whisper sizes
+.venv/bin/python -m bench.bench_wake                                      # wake word
 ```
 
 ## Known limits

@@ -8,6 +8,7 @@ Three tiers, cheapest first (see README for the benchmark that led here):
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
 
 from . import rules
@@ -15,6 +16,10 @@ from .actions import ACTIONS
 
 LAYA_CHECKPOINT = "multilingual"
 LAYA_MIN_CONFIDENCE = 0.6
+MAX_COMMAND_WORDS = 12      # longer speech is a lecture or a conversation, unless it starts like a command
+UNLOAD_AFTER_S = 120        # Laya and Qwen are rarely needed and take ~1.7 GB, so they don't stay loaded
+
+_models_used_at = 0.0
 
 
 @dataclass
@@ -26,13 +31,20 @@ class Decision:
 
 
 def decide(text: str, use_llm: bool = True) -> Decision:
+    words = rules.normalise(text).split()
+    if len(words) > MAX_COMMAND_WORDS and not rules.starts_like_command(text):
+        return Decision(None, [], "ignored")
     hit = rules.match(text)
     if hit and hit[0] == "unsupported":
         return Decision(None, [], "rules")
     if hit:
         return Decision(hit[0], hit[1], "rules")
+    if len(words) < 2:
+        return Decision(None, [], "none")   # one unknown word: a mishearing, not worth loading models for
 
     action, conf = decide_laya(text)
+    if action == "quit_app" and not rules.says_close(text):
+        conf = 0.0                          # never close an app on a guess
     if conf >= LAYA_MIN_CONFIDENCE:
         args = rules.extract_args(action, text)
         # Laya can't extract arguments; if the action needs one and we found none, escalate.
@@ -41,9 +53,29 @@ def decide(text: str, use_llm: bool = True) -> Decision:
 
     if use_llm:
         res = decide_llm(text)
-        if res:
+        if res and not (res[0] == "quit_app" and not rules.says_close(text)):
             return Decision(res[0], res[1], "llm")
     return Decision(None, [], "none", conf)
+
+
+def decide_all(text: str) -> list[Decision]:
+    """Like decide(), but "open spotify and play kesariya" gives two decisions."""
+    parts = rules.split_steps(text)
+    return [decide(p) for p in parts] if parts else [decide(text)]
+
+
+def unload_idle() -> bool:
+    """Free Laya and Qwen if they haven't been used for a while. Call from the model thread."""
+    global _laya, _llm
+    if (_laya is None and _llm is None) or time.time() - _models_used_at < UNLOAD_AFTER_S:
+        return False
+    import gc
+
+    import mlx.core as mx
+    _laya = _llm = None
+    gc.collect()
+    mx.clear_cache()
+    return True
 
 # Label descriptions handed to Laya. Each includes common Hinglish phrasings,
 # because the checkpoints only saw English/native-script text in training.
@@ -67,7 +99,8 @@ _laya = None
 
 
 def decide_laya(text: str) -> tuple[str, float]:
-    global _laya
+    global _laya, _models_used_at
+    _models_used_at = time.time()
     if _laya is None:
         import laya_mlx
         _laya = laya_mlx.load(LAYA_CHECKPOINT)

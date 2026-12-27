@@ -12,7 +12,7 @@ import numpy as np
 
 from agent import mic, stt
 from agent.actions import run_action
-from agent.decide import decide
+from agent.decide import decide, decide_all
 
 p = argparse.ArgumentParser()
 p.add_argument("--file")
@@ -33,14 +33,15 @@ else:
 t0 = time.perf_counter()
 text = stt.transcribe_command(audio)
 t1 = time.perf_counter()
-d = decide(text)
+decisions = decide_all(text)
 t2 = time.perf_counter()
 
 print(f"Heard:   {text!r}  ({(t1 - t0) * 1000:.0f} ms)")
-print(f"Decided: {d.action} {d.args}  via {d.source}  ({(t2 - t1) * 1000:.0f} ms)")
-if d.action is None:
-    print("Result:  Sorry, I can't do that yet.")
-elif opts.dry_run:
-    print("Result:  (dry run, nothing executed)")
-else:
-    print(f"Result:  {run_action(d.action, *d.args)}  (total {(time.perf_counter() - t0) * 1000:.0f} ms)")
+for d in decisions:
+    print(f"Decided: {d.action} {d.args}  via {d.source}  ({(t2 - t1) * 1000:.0f} ms)")
+    if d.action is None:
+        print("Result:  Sorry, I can't do that yet.")
+    elif opts.dry_run:
+        print("Result:  (dry run, nothing executed)")
+    else:
+        print(f"Result:  {run_action(d.action, *d.args)}  (total {(time.perf_counter() - t0) * 1000:.0f} ms)")
