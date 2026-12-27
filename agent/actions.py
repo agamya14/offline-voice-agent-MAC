@@ -5,6 +5,7 @@ stages (speech-to-text, Laya/Qwen decision model) only have to pick an action
 name from ACTIONS and supply its arguments.
 """
 
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ from urllib.parse import quote as urlquote
 
 from rapidfuzz import fuzz, process, utils
 
-from . import files, folders, osa, song_index, system, timers
+from . import catalog, files, folders, osa, song_index, system, timers
 
 
 # ---------- Spotify playback ----------
@@ -53,9 +54,33 @@ def remember_current_track() -> str:
     return f"{'Saved' if added else 'Already knew'}: {track['name']} by {track['artist']}"
 
 
+def _started() -> dict | None:
+    """Did Spotify load a track? It loads nothing, without an error, if an ID no longer exists."""
+    for _ in range(6):
+        time.sleep(0.25)
+        track = current_track(timeout=2)
+        if track and track["state"] == "playing":
+            return track
+    return None
+
+
 def play_song(query: str) -> str:
-    """Play a song (or a random song by an artist) from the local index, else open Spotify search."""
+    """Play a song, or a random one by an artist: from your history, then the catalogue, else open search."""
+    if re.search(r"\bliked songs?\b", query, re.I):
+        # AppleScript can't start this playlist, only show it.
+        subprocess.run(["open", "spotify:collection:tracks"], check=True)
+        return "Opened your Liked Songs. Press play there to start."
     match = song_index.find(query)
+    if not match or match[1] < 90:      # a song you've played wins only if it clearly matches
+        known = catalog.find(query)
+        if known:
+            song, kind = known
+            for uri in [song["uri"], *song.get("others", [])]:
+                _spotify(f"play track {osa.quote(uri)}")
+                track = _started()
+                if track:
+                    return f"Playing {track['name']} by {track['artist']}"
+            query = f"{song['name']} {song['artist']}"      # retired ID; at least search for the right name
     if match:
         song, score, kind = match
         _spotify(f"play track {osa.quote(song['uri'])}")
@@ -64,7 +89,7 @@ def play_song(query: str) -> str:
         return f"Playing {song['name']} by {song['artist']} (match {score:.0f}%)"
     # Fallback: show Spotify's search results; the user (or, later, UI automation) picks one.
     subprocess.run(["open", f"spotify:search:{urlquote(query)}"], check=True)
-    return f"'{query}' isn't in the local index yet, so I opened Spotify search for it."
+    return f"'{query}' can't be played directly, so I opened Spotify search for it."
 
 
 def resume() -> str:

@@ -18,6 +18,8 @@ _VARIANTS = {
     r"\bghanachalio\b": "gaana chalao",
     r"\b(kholdo|khol dho|kol do)\b": "khol do",
     r"\bvala\b": "wala",
+    r"\bban (kardo|kar do|karo)\b": "band kar do",
+    r"\bband kardo\b": "band kar do",
     r"\bvali\b": "wali",
 }
 
@@ -143,6 +145,8 @@ def _match_everyday(t: str, raw: str) -> tuple[str, list[str]] | None:
     if m and not _has(said, r"\b(spotify|song|gaana)\b"):
         name = _document_name(m.group(1))
         return ("find_file", [name]) if name else None
+    if _has(said, r"^(close|quit|exit)\b|\bband\b") and _has(said, _DOC):
+        return "unsupported", []    # "close my resume" isn't "resume the music"
     m = re.match(OPEN_START, said) or re.match(OPEN_END, said)
     if m and _has(m.group(1), _DOC):
         name = _document_name(m.group(1))

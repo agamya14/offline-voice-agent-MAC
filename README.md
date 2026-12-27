@@ -91,9 +91,11 @@ written before the rules, but by that same author. Expect gaps with real users.
 
 ## Songs and folders
 
-**Songs.** Spotify can't play from a text search through AppleScript, but it can play an exact track
-ID. The app remembers each song you play in `data/song_index.json` (local, not in this repo) and
-fuzzy-matches what you say. Unknown songs open Spotify's search page.
+**Songs.** Spotify can't play from a text search through AppleScript, but it can play an exact track ID.
+The agent looks in two places: songs you've played before (`data/song_index.json`), then an offline list
+of about 46,000 popular songs, with extra Hindi and Punjabi ones (`data/catalog.tsv.gz`, 1.7 MB). Names are
+compared by sound, so a misheard "goomer" still finds Ghoomar. Anything else opens Spotify's search page.
+Neither file is in this repo, so on a fresh install unknown songs open the search page.
 
 **Folders.** `agent/folders.py` scans folder names, not file contents, up to 3 levels below your home
 folder. It only opens folders; closing or deleting them by voice is refused on purpose.
@@ -127,7 +129,9 @@ them. Screenshots need the Screen Recording permission, which macOS asks for the
 
 ## Known limits
 
-- Song names it hasn't seen are often misheard ("Kesariya" → "ke sarya").
+- Song names are still sometimes misheard, and a similar-sounding song may play instead.
+- "Hey Jarvis" is missed more often over loud music or speech.
+- It can open your Liked Songs but not start them.
 - Fine-tuning only Laya's head gave no gain (72% before and after). Training its encoder is unfinished.
 - PyTorch's Mac GPU backend crashed on macOS 14 during fine-tuning, so training runs on the CPU.
 
