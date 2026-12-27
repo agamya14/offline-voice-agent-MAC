@@ -93,7 +93,7 @@ def find(query: str, min_score: float = 75) -> tuple[Path, float] | None:
 
 def cached_names(n: int) -> list[str]:
     """Names closest to home, for Whisper's hint prompt. Never scans, so it can't block."""
-    names = [p.name for p in sorted(_cache, key=lambda p: len(p.parts)) if p != HOME]
+    names = [p.name for p in sorted(_cache, key=lambda p: len(p.parts)) if p not in STANDARD]  # Whisper knows "Downloads"
     return list(dict.fromkeys(names))[:n]
 
 

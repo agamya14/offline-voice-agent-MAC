@@ -20,14 +20,15 @@ DEFAULT_MODEL = "mlx-community/whisper-small-mlx"
 
 COMMAND_WORDS = (
     "Play, pause, next song, volume up. Gaana chalao, gaana band karo, agla gaana, "
-    "pichla gaana, awaaz badhao, volume kam karo, Spotify kholo, bajao. Open Desktop folder, Desktop folder kholo."
+    "pichla gaana, awaaz badhao, volume kam karo, Spotify kholo, bajao. Open work in VS Code, Desktop folder kholo. "
+    "5 minute ka timer lagao, kitne baje hain, brightness kam karo, mera resume kholo."
 )
 # Whisper keeps only the last 223 prompt tokens and silently drops the start, so the hint is
 # built to fit, least important first: what overflows is rarely played songs, never commands.
 MAX_PROMPT_TOKENS = 215
 MAX_PROMPT_SONGS = 20
-MAX_PROMPT_ARTISTS = 8
-MAX_PROMPT_FOLDERS = 15
+MAX_PROMPT_ARTISTS = 5
+MAX_PROMPT_FOLDERS = 10
 
 
 def _tokens(text: str) -> int:

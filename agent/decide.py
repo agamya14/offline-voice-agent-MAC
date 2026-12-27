@@ -42,7 +42,8 @@ def decide(text: str, use_llm: bool = True) -> Decision:
     if len(words) < 2:
         return Decision(None, [], "none")   # one unknown word: a mishearing, not worth loading models for
 
-    action, conf = decide_laya(text)
+    # Laya gets worse with many options, so it only knows music, apps and folders.
+    action, conf = (None, 0.0) if rules.is_everyday_topic(text) else decide_laya(text)
     if action == "quit_app" and not rules.says_close(text):
         conf = 0.0                          # never close an app on a guess
     if conf >= LAYA_MIN_CONFIDENCE:
@@ -122,10 +123,15 @@ ARG_SPEC = {
     "open_app": "name: app name",
     "quit_app": "name: app name",
     "open_folder": "name: folder name",
+    "open_file": "name: document name",
+    "find_file": "name: document name",
+    "set_timer": "duration: as spoken, like 10 minutes",
+    "brightness": "level: up, down or a number 0-100",
+    "appearance": "mode: dark or light",
 }
 
 # Few-shot examples deliberately use different songs/apps than bench/intents.json.
-LLM_SYSTEM = """You control a Mac's music player, apps and folders. The user speaks English or Hinglish (Hindi in Roman letters); the text may contain speech-recognition errors.
+LLM_SYSTEM = """You control a Mac's music player, apps, files, timers and screen. The user speaks English or Hinglish (Hindi in Roman letters); the text may contain speech-recognition errors.
 Reply with ONLY a JSON object: {"action": "<action>", "args": [...]}
 
 Actions:
@@ -133,7 +139,7 @@ Actions:
     f"- {name}: {desc}" + (f" | args: [{ARG_SPEC[name]}]" if name in ARG_SPEC else " | args: []")
     for name, (_, desc) in ACTIONS.items()
 ) + """
-- none: the request is not about music, apps or folders (weather, jokes, questions, chit-chat) | args: []
+- none: the request is not something the actions above can do (weather, jokes, questions, chit-chat) | args: []
 
 Examples:
 "what time is it in london" -> {"action": "none", "args": []}
@@ -144,7 +150,9 @@ Examples:
 "awaaz kam kar do" -> {"action": "volume_down", "args": []}
 "safari kholo" -> {"action": "open_app", "args": ["safari"]}
 "slack band kar do" -> {"action": "quit_app", "args": ["slack"]}
-"mujhe invoices wala folder dikhao" -> {"action": "open_folder", "args": ["invoices"]}"""
+"mujhe invoices wala folder dikhao" -> {"action": "open_folder", "args": ["invoices"]}
+"ping me after 20 minutes" -> {"action": "set_timer", "args": ["20 minutes"]}
+"meri aankhon ko screen chubh rahi hai" -> {"action": "brightness", "args": ["down"]}"""
 
 _llm = None
 

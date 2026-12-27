@@ -1,7 +1,7 @@
 # Offline Voice Agent for macOS
 
 A voice assistant that runs entirely on your Mac. Say "Hey Jarvis" or press **⌥ Space**, speak in
-English or Hinglish, and it controls Spotify, your apps and your folders. No cloud, no API keys;
+English or Hinglish, and it controls Spotify, apps, files, timers and your screen. No cloud, no API keys;
 your voice never leaves the machine.
 
 ```
@@ -20,6 +20,10 @@ Work in progress.
 | Info | "What song is this?" | "Ye kaunsa gaana hai" |
 | Apps | "Open Notes", "Close Chrome" | "Spotify kholo", "Chrome band karo" |
 | Folders | "Open downloads folder", "Open codi in VS Code" | "Downloads folder kholo" |
+| Files | "Find my resume", "Open my resume" | "Mera resume kholo" |
+| Timers | "Set a 10 minute timer", "Remind me to call mom in 20 minutes" | "5 minute ka timer lagao", "Timer band karo" |
+| Screen | "Take a screenshot", "Turn on dark mode", "Lock the screen" | "Brightness kam karo" |
+| Quick info | "What time is it?", "How much battery is left?" | "Kitne baje hain", "Battery kitni hai" |
 | Two steps | "Open Spotify and play some Arijit" | "Spotify kholo aur Kesariya bajao" |
 
 ## Requirements
@@ -93,6 +97,15 @@ fuzzy-matches what you say. Unknown songs open Spotify's search page.
 
 **Folders.** `agent/folders.py` scans folder names, not file contents, up to 3 levels below your home
 folder. It only opens folders; closing or deleting them by voice is refused on purpose.
+
+**Files.** Searched by name with Spotlight; the newest match wins. Only documents, images, audio and video
+are opened, never apps, scripts or installers.
+
+**Timers.** Kept in `data/timers.json`, so they survive a restart. They ring only while the app is running,
+and a timer that runs out while the Mac sleeps rings when it wakes. Clock alarms ("7 AM") aren't supported.
+
+**Screen.** Brightness, dark mode and locking use private macOS libraries, so a macOS update could break
+them. Screenshots need the Screen Recording permission, which macOS asks for the first time.
 
 ## Project layout
 

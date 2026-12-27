@@ -12,7 +12,7 @@ from urllib.parse import quote as urlquote
 
 from rapidfuzz import fuzz, process, utils
 
-from . import folders, osa, song_index
+from . import files, folders, osa, song_index, system, timers
 
 
 # ---------- Spotify playback ----------
@@ -176,8 +176,10 @@ def open_app(name: str) -> str:
     # "open codi": an exactly named folder beats an app that only roughly matches.
     if folder and not said_app_name and (folder[1] == 100 or not app):
         return open_folder(name)
+    if not app and files.find(name):
+        return files.open_file(name)
     if not app:
-        return f"Couldn't find an app or folder called '{name}'."
+        return f"Couldn't find an app, folder or document called '{name}'."
     subprocess.run(["open", "-a", app], check=True)
     return f"Opened {app}"
 
@@ -226,6 +228,18 @@ ACTIONS = {
     "open_app": (open_app, "open or launch an application"),
     "quit_app": (quit_app, "close or quit an application"),
     "open_folder": (open_folder, "open a folder or directory of files"),
+    "open_file": (files.open_file, "open a document such as a PDF, by name"),
+    "find_file": (files.find_file, "find where a document is"),
+    "set_timer": (timers.set_timer, "set a timer or reminder for a length of time"),
+    "cancel_timer": (timers.cancel_timer, "cancel the timer"),
+    "timer_status": (timers.timer_status, "say how much time is left on the timer"),
+    "tell_time": (system.tell_time, "say the current time here"),
+    "tell_date": (system.tell_date, "say today's date or day"),
+    "battery": (system.battery, "say how much battery is left"),
+    "screenshot": (system.screenshot, "take a screenshot"),
+    "lock_screen": (system.lock_screen, "lock the screen"),
+    "brightness": (system.brightness, "change the screen brightness"),
+    "appearance": (system.appearance, "switch dark mode or light mode"),
 }
 
 

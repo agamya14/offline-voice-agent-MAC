@@ -5,6 +5,8 @@ Anything these rules don't confidently recognise is passed on to Laya, then the 
 
 import re
 
+from .timers import parse_duration
+
 # Spelling variants Whisper produces for the same Hinglish word.
 _VARIANTS = {
     r"\b(gana|ghana|gaanaa)\b": "gaana",
@@ -64,6 +66,96 @@ def _match_folder(t: str) -> tuple[str, list[str]] | None:
     return "open_folder", [name, app] if app and app != "finder" else [name]
 
 
+_EVERYDAY = (r"\b(timer|alarm|remind|reminder|yaad dila\w*|battery|charging|brightness|bright|dim|screen ?shot|lock|"
+             r"dark mode|light mode|night mode|baje|date|tareekh|file|pdf|resume|cv|minutes?|ghante)\b")
+_UP = r"\b(up|badhao|badha|zyada|increase|more|higher|brighter|raise)\b"
+_DOWN = r"\b(down|kam|decrease|less|lower|dim|dimmer|reduce|ghatao)\b"
+_OFF = r"\b(off|band|hatao|hata do|disable|cancel|stop|delete|remove)\b"
+_DOC = r"\b(file|pdf|document|doc|resume|cv|ppt|presentation|excel|spreadsheet)\b"
+
+
+def is_everyday_topic(text: str) -> bool:
+    return _has(normalise(text), _EVERYDAY)
+
+
+def _match_timer(t: str, raw: str) -> tuple[str, list[str]] | None:
+    if not _has(t, r"\b(timer|alarm|remind|reminder|countdown|yaad dila\w*|wake me|(tell|ping) me (when|in|after))\b"):
+        return None
+    seconds, rest = parse_duration(raw)
+    if seconds:
+        rest = re.sub(r"[^\w\s]", " ", rest)
+        # What's left after the scaffolding is what to be reminded of.
+        rest = re.sub(r"\b(please|can you|hey|jarvis|set|start|put|lagao|laga do|laga|chalao|karo|kar do|timer|alarm|reminder|"
+                      r"remind me|wake me up|wake me|countdown|yaad dila\w*|mujhe|baad|mein|me|ka|ki|ke|do|dena|after|and|i|need|want|liye|tell me when|ping me|are over|is over|up)\b", " ", rest)
+        label = re.sub(r"\s+", " ", rest).strip()
+        label = re.sub(r"^((in|for|to|a|an|the|of|that)\b\s*)+|(\s*\b(in|for|to|a|an|of))+$", "", label).strip()
+        return "set_timer", [str(seconds), label] if label else [str(seconds)]
+    if _has(t, _OFF):
+        return "cancel_timer", []
+    if _has(t, r"\b(how much|how long|left|kitna|kitni|bacha|baaki|status)\b"):
+        return "timer_status", []
+    return "unsupported", []        # "set an alarm for 7 am": no clock alarms yet
+
+
+def _match_everyday(t: str, raw: str) -> tuple[str, list[str]] | None:
+    """Timers, files and Mac controls. Timers go first: "timer band karo" isn't closing an app."""
+    hit = _match_timer(t, raw)
+    if hit:
+        return hit
+    if _has(t, r"^(play|put on)\b|\b(bajao|sunao)$") or _has(t, VOLUME_WORDS):
+        return None                 # "play lock the door" is a song
+
+    said = re.sub(r"\b(please|can you|hey|jarvis|abhi|right now|now|zara)\b", " ", t)
+    said = re.sub(r"\s+", " ", said).strip()
+
+    if _has(said, r"^(what time is it|what s the time|what is the time|tell me the time|current time|time batao|"
+                  r"(time )?kitne baje( hain| hai| hua hai)?|time (kya|kitna) (hua|ho raha|ho gaya)( hai)?)$"):
+        return "tell_time", []
+    if _has(said, r"^(what s|what is|tell me) (the |today s )?(date|day)( today| is it)?$|^(what day is it|what day is today)( today)?$"
+                  r"|^aaj (ka |ki |kya |kaunsa |kaunsi |kaun sa )*(date|tareekh|din)( kya| kaunsa)?( hai)?$"):
+        return "tell_date", []
+    if _has(said, r"\bbattery\b"):
+        return "battery", []
+    if _has(said, r"\bscreen ?shots?\b"):
+        return "screenshot", []
+    if _has(said, r"^lock( the| my)?( screen| mac| laptop| computer)?$|^(screen|mac|laptop|computer) (ko )?lock( karo| kar do)?$"):
+        return "lock_screen", []
+
+    if _has(said, r"\b(dark|night) mode\b"):
+        return "appearance", ["light" if _has(said, _OFF) else "dark"]
+    if _has(said, r"\blight mode\b"):
+        return "appearance", ["dark" if _has(said, _OFF) else "light"]
+    if _has(said, r"\bbrightness\b|\bscreen\b.*\b(dim|dimmer|bright|brighter|too dark)\b|\b(dim|brighten)\b.*\bscreen\b"):
+        number = re.search(r"\b(\d{1,3})\b", said)
+        if number:
+            return "brightness", [number.group(1)]
+        if _has(said, r"\b(full|max|maximum)\b"):
+            return "brightness", ["100"]
+        if _has(said, r"\btoo (dim|dark)\b"):
+            return "brightness", ["up"]
+        if _has(said, _DOWN + r"|\btoo bright\b"):
+            return "brightness", ["down"]
+        if _has(said, _UP + r"|\bbright(en)?\b"):
+            return "brightness", ["up"]
+
+    m = re.match(r"^(?:find|search for|search|locate|where is|where s|where did i (?:save|put|keep)|dhundo) (.+)$", said) \
+        or re.match(r"^(.+?) (?:dhundo|dhoondo|dhundho|khojo|kahan hai|kaha hai|find karo|search karo)$", said)
+    if m and not _has(said, r"\b(spotify|song|gaana)\b"):
+        name = _document_name(m.group(1))
+        return ("find_file", [name]) if name else None
+    m = re.match(OPEN_START, said) or re.match(OPEN_END, said)
+    if m and _has(m.group(1), _DOC):
+        name = _document_name(m.group(1))
+        return ("open_file", [name]) if name else None
+    return None
+
+
+def _document_name(said: str) -> str:
+    """Drop "my ... file", but keep "resume" and "pdf", which help find it."""
+    name = re.sub(r"\b(my|the|mera|mira|meri|mere|file|document|doc|wala|wali|ka|ko|called|named|for me|me)\b", " ", said)
+    return re.sub(r"\s+", " ", name).strip()
+
+
 def match(text: str) -> tuple[str, list[str]] | None:
     t = normalise(text)
     if not t:
@@ -75,6 +167,10 @@ def match(text: str) -> tuple[str, list[str]] | None:
         return hit
     if _has(t, r"\b(folder|directory)\b") and _has(t, r"\b(close|quit|exit|band|delete|remove|hatao)\b"):
         return "unsupported", []   # never let this reach quit_app and close the wrong thing
+
+    hit = _match_everyday(t, text)
+    if hit:
+        return hit
 
     # --- volume ---
     num = re.search(r"\b(\d{1,3})\b", t)
@@ -147,7 +243,7 @@ def match(text: str) -> tuple[str, list[str]] | None:
     return None
 
 
-_COMMAND_START = r"^(?:hey |ok |please |can you |jarvis )*(play|put on|open|launch|start|close|quit|set|pause|stop|show|turn)\b"
+_COMMAND_START = r"^(?:hey |ok |please |can you |jarvis )*(play|put on|open|launch|start|close|quit|set|pause|stop|show|turn|remind|find|take|lock)\b"
 
 
 def starts_like_command(text: str) -> bool:

@@ -16,7 +16,7 @@ HERE = Path(__file__).parent
 
 def main():
     decide("warm up the models please")  # loads Laya (and maybe Qwen) before timing
-    for name in ["intents.json", "intents_holdout.json", "intents_folders.json"]:
+    for name in ["intents.json", "intents_holdout.json", "intents_folders.json", "intents_everyday.json"]:
         cases = json.loads((HERE / name).read_text())
         act_ok = full_ok = 0
         sources, times, wrong = Counter(), [], []

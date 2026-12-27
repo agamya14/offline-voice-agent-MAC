@@ -22,7 +22,7 @@ from quickmachotkey import mask, quickHotKey
 from quickmachotkey.constants import kVK_Space, optionKey
 
 from agent import decide as decider
-from agent import folders, listener, settings, song_index, stt
+from agent import folders, listener, settings, song_index, stt, timers
 from agent.actions import current_track, duck, run_action, unduck
 from agent.ui import Popup
 from agent.wakeword import WakeWord, is_wake_phrase
@@ -91,6 +91,9 @@ class VoiceAgentApp(rumps.App):
             self.popup.show(title, detail, hide_after)
         AppHelper.callAfter(_do)
 
+    def hide(self):
+        AppHelper.callAfter(lambda: self.popup and self.popup.hide())
+
     def toggle_speak(self, item):
         item.state = not item.state
         self.save_settings()
@@ -156,6 +159,9 @@ class VoiceAgentApp(rumps.App):
                 return
             results = []
             for d in decider.decide_all(text):
+                if d.action == "screenshot":
+                    self.hide()
+                    time.sleep(0.4)  # keep our own popup out of the picture
                 log(f"heard {text!r} -> {d.action} {d.args} via {d.source} ({(time.perf_counter() - t0) * 1000:.0f} ms)")
                 results.append(run_action(d.action, *d.args) if d.action else "Sorry, I can't do that yet.")
             result = ", then ".join(results)
@@ -182,6 +188,17 @@ class VoiceAgentApp(rumps.App):
             self.last_uri = track["uri"]
             if song_index.add(track["name"], track["artist"], track["uri"]):
                 log(f"learned: {track['name']} by {track['artist']}")
+
+    # ----- timers and reminders -----
+
+    @rumps.timer(1)
+    def ring_timers(self, _):
+        for message in timers.due():
+            log(f"timer: {message}")
+            self.show("⏰ " + message, "", hide_after=15)
+            # Announced aloud even with "Speak replies" off: you've probably looked away.
+            subprocess.Popen(["sh", "-c", 'afplay "$1"; afplay "$1"; say "$2"', "sh",
+                              "/System/Library/Sounds/Glass.aiff", message])
 
     # ----- external trigger (SIGUSR1) -----
 
