@@ -29,7 +29,8 @@ Work in progress.
 ## Requirements
 
 - Apple Silicon Mac (built and tested on an M2 with 8 GB RAM, macOS 14.5)
-- Python 3.10+ (tested on 3.13), Xcode Command Line Tools, and the Spotify desktop app
+- Python 3.13, Xcode Command Line Tools, and the Spotify desktop app
+- About 4 GB of disk space, including the models
 - About 1 GB of memory while running. Laya and Qwen3 load only when a command needs them (a few seconds)
   and are freed after two minutes
 
@@ -40,14 +41,14 @@ git clone https://github.com/agamya14/offline-voice-agent-MAC.git
 cd offline-voice-agent-MAC
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
+.venv/bin/python download_models.py
 .venv/bin/python app.py
 ```
 
-The first run downloads Whisper, Laya and Qwen3 from Hugging Face. After that it works offline.
+`download_models.py` fetches the wake word, Whisper, Laya and Qwen3 once (about 2 GB). After that it works offline.
 Spotify itself still needs internet to stream songs that aren't downloaded.
 
-To start it at login as its own app (run `app.py` once first, so the models are downloaded):
+To start it at login as its own app (after `download_models.py`, because the login app never downloads anything):
 
 ```bash
 ./scripts/install_autostart.sh      # builds Voice Agent.app and registers it
@@ -134,6 +135,10 @@ them. Screenshots need the Screen Recording permission, which macOS asks for the
 - It can open your Liked Songs but not start them.
 - Fine-tuning only Laya's head gave no gain (72% before and after). Training its encoder is unfinished.
 - PyTorch's Mac GPU backend crashed on macOS 14 during fine-tuning, so training runs on the CPU.
+
+## License
+
+[MIT](LICENSE). The models and libraries it downloads have their own licenses.
 
 ## Built with
 
